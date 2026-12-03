@@ -62,4 +62,14 @@ public class UtilsTest
         assertEquals(String.format("%.1f GB", 2.5), Utils.formatBytes(1024L * 1024 * 1024 * 5 / 2));
         assertEquals(String.format("%.1f TB", 2048.0), Utils.formatBytes(1024L * 1024 * 1024 * 1024 * 2048));
     }
+
+    /** Known SHA-256 test vectors (FIPS 180-2), plus a non-ASCII string to pin UTF-8. */
+    @Test
+    public void testSha256Hex()
+    {
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", Utils.sha256Hex(""));
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Utils.sha256Hex("abc"));
+        assertNotEquals(Utils.sha256Hex("café"), Utils.sha256Hex("cafe"));
+        assertEquals(64, Utils.sha256Hex("café").length());
+    }
 }

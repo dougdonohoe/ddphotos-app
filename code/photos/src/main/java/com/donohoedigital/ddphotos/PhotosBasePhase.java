@@ -39,13 +39,19 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.lang.ref.WeakReference;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.prefs.Preferences;
 
 import static javax.swing.JTabbedPane.TOP;
 
@@ -64,8 +70,17 @@ public class PhotosBasePhase extends BasePhase {
     /** "do not show again" key for the incomplete-setup prompt; matches SetupIncompleteConfirm in appdef.xml. */
     private static final String NO_SHOW_SETUP_INCOMPLETE = "setup.incomplete.wizard";
 
-    /** "do not show again" key for the share-your-sites welcome; matches ShareWelcome in appdef.xml. */
-    private static final String NO_SHOW_SHARE_WELCOME = "share.welcome";
+    /** "do not show again" key for the startup message; matches AppMessage in appdef.xml. */
+    private static final String NO_SHOW_APP_MESSAGE = "app.message";
+
+    /** The startup message, edited on the website so it can change without a release - see offerAppMessage. */
+    private static final String APP_MESSAGE_URL = "https://www.donohoedigital.com/ddphotos/app-message.html";
+
+    /**
+     * The startup message is fetched once per launch.  Finishing the setup wizard builds a new
+     * instance of this phase, so this has to be static.  Read and written on the EDT only.
+     */
+    private static boolean appMessageChecked_;
 
     public static final String HELP_STYLE = "PhotosHelp";
 
@@ -84,8 +99,8 @@ public class PhotosBasePhase extends BasePhase {
     // True while the wizard owns the window instead of the tabs - see buildWizardUI.
     private boolean wizardUp_;
 
-    // True while the share-your-sites welcome is up - see offerShareWelcome.
-    private boolean shareWelcomeUp_;
+    // True while the startup message is up - see offerAppMessage.
+    private boolean appMessageUp_;
 
     // Set once the sites.yaml load error has been reported - see start().
     private boolean sitesLoadErrorShown_;
@@ -242,21 +257,80 @@ public class PhotosBasePhase extends BasePhase {
     }
 
     /**
-     * Invites the user to share the sites they have made, on every launch until they tick "don't
-     * show again".  Only offered once the tour no longer is (finished, or opted out of), so a new
-     * user sees one welcome at a time.  Counted as busy while up, so the startup update check does
-     * not stack its own dialog on top (see {@link #isBusy}).
+     * Shows the message posted at {@link #APP_MESSAGE_URL}, on every launch until the user ticks
+     * "don't show again".  A changed message (compared by hash) clears that choice, so a new one
+     * is always seen.  Only offered once the tour no longer is (finished, or opted out of), so a
+     * new user sees one welcome at a time.
+     *
+     * <p>Fetched once per launch on a {@link SwingWorker}, so the editor never waits on it.  A
+     * failed fetch or an empty page shows nothing.  Counted as busy while up, so the startup update
+     * check does not stack its own dialog on top (see {@link #isBusy}).
      */
-    private void offerShareWelcome() {
-        if (DialogPhase.isDialogHidden(NO_SHOW_SHARE_WELCOME)) return;
+    private void offerAppMessage() {
+        if (appMessageChecked_) return;
+        appMessageChecked_ = true;
 
-        TypedHashMap params = new TypedHashMap();
-        params.setString(DisplayMessage.PARAM_MESSAGE, PropertyConfig.getMessage("msg.share.welcome"));
-        shareWelcomeUp_ = true;
-        try {
-            context_.processPhaseNow("ShareWelcome", params);
-        } finally {
-            shareWelcomeUp_ = false;
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() {
+                return fetchAppMessage();
+            }
+
+            @Override
+            protected void done() {
+                String message;
+                try {
+                    message = get();
+                } catch (Exception e) {
+                    return;
+                }
+                if (message == null || message.isBlank()) return;
+
+                // Don't interrupt a user who has moved on to the wizard, the tour or a publish
+                // run.  The hash is not stored, so the message is shown at the next launch.
+                if (tabs_ == null || !tabs_.isShowing() || isBusy()) return;
+
+                // New message: forget any earlier "don't show again" so this one is displayed.
+                Preferences prefs = PhotosConstants.getAppPreferences();
+                String hash = Utils.sha256Hex(message);
+                if (!hash.equals(prefs.get(PhotosConstants.PREFS_KEY_APP_MESSAGE_HASH, null))) {
+                    prefs.put(PhotosConstants.PREFS_KEY_APP_MESSAGE_HASH, hash);
+                    DialogPhase.setDialogHidden(NO_SHOW_APP_MESSAGE, false);
+                }
+                if (DialogPhase.isDialogHidden(NO_SHOW_APP_MESSAGE)) return;
+
+                TypedHashMap params = new TypedHashMap();
+                params.setString(DisplayMessage.PARAM_MESSAGE, message);
+                appMessageUp_ = true;
+                try {
+                    context_.processPhaseNow("AppMessage", params);
+                } finally {
+                    appMessageUp_ = false;
+                }
+            }
+        }.execute();
+    }
+
+    /** The contents of {@link #APP_MESSAGE_URL}, trimmed, or null on any failure.  Never throws. */
+    private static String fetchAppMessage() {
+        try (HttpClient client = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build()) {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(APP_MESSAGE_URL))
+                    .header("User-Agent", PhotosConstants.APP_DISPLAY_NAME + "/" + PhotosConstants.VERSION)
+                    .timeout(Duration.ofSeconds(10))
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) return null;
+            return response.body().trim();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            // Offline is the common case and is not worth a stack trace in the user's log.
+            logger.debug("app message check failed: {}", e.toString());
+            return null;
         }
     }
 
@@ -367,14 +441,14 @@ public class PhotosBasePhase extends BasePhase {
         // Welcome dialog's no-show option suppresses it after that). Deferred so the frame is
         // realized first, like the showHelp call above.  Unfinished setup is offered first, and
         // the tour only if the user stays in the editor.  Once the tour is no longer offered,
-        // the share-your-sites welcome takes its place.
+        // the startup message takes its place.
         SwingUtilities.invokeLater(() -> {
             if (offerSetup && offerSetupWizard()) {
                 TypedHashMap params = new TypedHashMap();
                 params.setBoolean(PARAM_REPAIR_WIZARD, true);
                 context_.processPhaseNow("StartMenu", params);
             } else if (!tourController_.start()) {
-                offerShareWelcome();
+                offerAppMessage();
             }
         });
 
@@ -594,7 +668,7 @@ public class PhotosBasePhase extends BasePhase {
      * still fire, and a disabled item doesn't fire its accelerator (as the Edit menu notes).
      */
     private boolean isBusy() {
-        return wizardUp_ || shareWelcomeUp_
+        return wizardUp_ || appMessageUp_
                 || (tourController_ != null && tourController_.isRunning())
                 || (publishController_ != null && publishController_.isRunning());
     }
