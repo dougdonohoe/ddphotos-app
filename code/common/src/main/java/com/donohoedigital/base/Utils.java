@@ -9,6 +9,9 @@ import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -343,6 +346,23 @@ public class Utils
         }
         String amount = unit == 0 ? String.valueOf(bytes) : String.format("%.1f", value);
         return amount + " " + BYTE_UNITS[unit];
+    }
+
+    /**
+     * SHA-256 of the string's UTF-8 bytes, as lower-case hex.  Used to tell whether text has
+     * changed without storing the text itself.
+     */
+    public static String sha256Hex(String s)
+    {
+        try
+        {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        }
+        catch (NoSuchAlgorithmException e)
+        {
+            throw new IllegalStateException(e); // SHA-256 is required of every JVM
+        }
     }
 
     public static SimpleDateFormat getRFC822()

@@ -13,6 +13,9 @@ public class PhotosConstants {
     /** Prefs key (under {@link #PREFS_NODE_APP}) holding the version {@link UpdateCheck} last told the user about. */
     public static final String PREFS_KEY_UPDATE_NOTIFIED = "update.notified.version";
 
+    /** Prefs key (under {@link #PREFS_NODE_APP}) holding the SHA-256 of the startup message last shown. */
+    public static final String PREFS_KEY_APP_MESSAGE_HASH = "app.message.hash";
+
     // -------------------------------------------------------------------------
     // Text field validation patterns
     //
@@ -93,7 +96,7 @@ public class PhotosConstants {
     /**
      * Current version. Release dates and version history are recorded in help/whatsnew.html.
      */
-    public static final Version VERSION = new Version(1, 0, 20);
+    public static final Version VERSION = new Version(1, 0, 21);
 
     public static Preferences getAppPreferences() {
         return DDOption.getOptionPrefs(PREFS_NODE_APP);

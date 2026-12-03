@@ -472,14 +472,15 @@
         </paramlist>
     </phase>
 
-    <!-- Invites the user to share their sites.  Offered at startup once the tour no longer is,
-         until the user ticks "don't show again" - see PhotosBasePhase.offerShareWelcome. -->
-    <phase name="ShareWelcome" class="com.donohoedigital.app.engine.DisplayMessage" transient="true">
+    <!-- The message fetched from the website at startup.  Offered once the tour no longer is,
+         until the user ticks "don't show again" or the message changes - see
+         PhotosBasePhase.offerAppMessage. -->
+    <phase name="AppMessage" class="com.donohoedigital.app.engine.DisplayMessage" transient="true">
         <param name="style" strvalue="DisplayMessage"/>
         <param name="dialog-style" strvalue="DisplayMessage"/>
         <param name="dialog-background-image" strvalue="dialog-background"/>
         <param name="dialog-windowtitle-image" strvalue="window-title-icon"/>
-        <param name="dialog-windowtitle-prop" strvalue="msg.windowtitle.shareWelcome"/>
+        <param name="dialog-windowtitle-prop" strvalue="msg.windowtitle.appMessage"/>
         <param name="dialog-minwidth" intvalue="500"/>
         <param name="dialog-modal" boolvalue="true"/>
         <param name="dialog-help-name" strvalue="empty"/>
@@ -487,8 +488,8 @@
         <param name="default-button" strvalue="okay"/>
         <param name="default-no-show-button" strvalue="okay"/>
         <param name="dialog-no-show-option" boolvalue="true"/>
-        <param name="dialog-no-show-key" strvalue="share.welcome"/>
-        <param name="dialog-no-show-checkbox-name" strvalue="noshowsharewelcome"/>
+        <param name="dialog-no-show-key" strvalue="app.message"/>
+        <param name="dialog-no-show-checkbox-name" strvalue="noshowappmessage"/>
         <paramlist name="buttons">
             <strvalue>okay</strvalue>
         </paramlist>
