@@ -96,7 +96,7 @@ public class PhotosConstants {
     /**
      * Current version. Release dates and version history are recorded in help/whatsnew.html.
      */
-    public static final Version VERSION = new Version(1, 0, 21);
+    public static final Version VERSION = new Version(1, 0, 22);
 
     public static Preferences getAppPreferences() {
         return DDOption.getOptionPrefs(PREFS_NODE_APP);

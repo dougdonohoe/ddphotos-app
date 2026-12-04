@@ -9,6 +9,9 @@ import static com.donohoedigital.ddphotos.runner.FlagVisibility.HIDDEN;
 
 public class PhotogenRunner extends DdphotosRunner {
 
+    // whole number of MB; blank omits the flag
+    private static final String MAX_VIDEO_MB_PATTERN = "[0-9]*";
+
     @Override
     public String getSubCommand() {
         return "photogen";
@@ -31,7 +34,8 @@ public class PhotogenRunner extends DdphotosRunner {
                 new FlagDef.BooleanFlag("--hero-only", false, EDITABLE),
                 new FlagDef.BooleanFlag("--sync-only", false, EDITABLE),
                 new FlagDef.BooleanFlag("--no-sync", false, EDITABLE),
-                new FlagDef.BooleanFlag("--force", false, EDITABLE)
+                new FlagDef.BooleanFlag("--force", false, EDITABLE),
+                new FlagDef.ValidatedTextField("--max-video-mb", MAX_VIDEO_MB_PATTERN, EDITABLE, 50)
         );
     }
 }
