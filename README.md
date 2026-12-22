@@ -7,6 +7,12 @@
 
 ![logo_256x256.png](logo/icons/ddphotos-logo/logo_256x256.png)
 
+## Sample Sites
+
+* [DD Photos Official Demo](https://ddphotos.donohoe.info/)
+* [StockSnap Gallery](https://stocksnap-gallery.pages.dev/)
+* [PIXLS Showcase Gallery](https://pixls-showcase.pages.dev/)
+
 ## News
 
 **Video tutorial is here!** Watch the [DD Photos tutorial on YouTube↗](https://www.youtube.com/watch?v=vCta2m40SDs)
